@@ -1,0 +1,29 @@
+# CodeScanUtil - Sensitive Terms Configuration
+# =============================================
+# Copy this file to .codescanutil-sensitive-terms.txt and customize for your organization.
+# Place it in your project root or any parent directory.
+#
+# The scanner will flag any occurrence of these terms in Java string literals and comments.
+# Lines starting with # are comments and are ignored.
+
+# Company and client names
+# AcmeCorp
+# Initech
+# Globex Corporation
+
+# Project codenames
+# Project Nighthawk
+# Operation Phoenix
+
+# Internal domain patterns (wildcards supported)
+# *.internal.mycompany.com
+# *.corp
+# mycompany.*
+
+# Internal tool names
+# InternalToolX
+# AdminPortal
+
+# Single-character wildcard (? matches any single character)
+# project-?
+# env-?-config

@@ -1,0 +1,24 @@
+# Build output
+target/
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Maven
+*.log
+
+# Sensitive terms (user-specific, should not be committed)
+# The .example.txt file IS committed as a template
+.codescanutil-sensitive-terms.txt

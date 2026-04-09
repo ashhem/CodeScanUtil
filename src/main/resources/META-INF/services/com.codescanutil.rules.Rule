@@ -1,0 +1,14 @@
+com.codescanutil.rules.sqli.SqlInjectionRule
+com.codescanutil.rules.hardcodedcreds.HardcodedCredentialsRule
+com.codescanutil.rules.weakcrypto.WeakCryptographyRule
+com.codescanutil.rules.xss.ReflectedXssRule
+com.codescanutil.rules.pathtraversal.PathTraversalRule
+com.codescanutil.rules.loginjection.LogInjectionRule
+com.codescanutil.rules.commandinjection.CommandInjectionRule
+com.codescanutil.rules.openredirect.OpenRedirectRule
+com.codescanutil.rules.csrf.MissingCsrfProtectionRule
+com.codescanutil.rules.deserialization.InsecureDeserializationRule
+com.codescanutil.rules.ssrf.SSRFRule
+com.codescanutil.rules.exceptions.ExceptionHandlingRule
+com.codescanutil.rules.hardcodedconfig.HardcodedEnvironmentConfigRule
+com.codescanutil.rules.infodisclosure.InformationExposureRule
