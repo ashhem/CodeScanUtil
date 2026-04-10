@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-@Command(name = "codescanutil", mixinStandardHelpOptions = true, version = "1.0.0",
+@Command(name = "codescanutil", mixinStandardHelpOptions = true, version = "1.5.0",
     description = "Lightweight static analysis for common Java security vulnerabilities")
 public class CodeScanUtil implements Callable<Integer> {
 
@@ -47,7 +47,7 @@ public class CodeScanUtil implements Callable<Integer> {
     @Override
     public Integer call() {
         System.out.println("==========================================");
-        System.out.println("CodeScanUtil v1.0.0 — Security Scan");
+        System.out.println("CodeScanUtil v1.5.0 — Security Scan");
         System.out.println("==========================================");
 
         // --- SAST Scan ---

@@ -50,38 +50,38 @@ cd CodeScanUtil
 mvn clean package
 ```
 
-This produces a fat JAR at `target/codescanutil-1.0.0.jar` (~8 MB) containing all dependencies.
+This produces a fat JAR at `target/codescanutil-1.5.0.jar` (~8 MB) containing all dependencies.
 
 ## Usage
 
 ```bash
 # Scan a directory (recursively finds all .java files)
-java -jar target/codescanutil-1.0.0.jar src/main/java
+java -jar target/codescanutil-1.5.0.jar src/main/java
 
 # Scan specific files
-java -jar target/codescanutil-1.0.0.jar UserDao.java SecurityConfig.java
+java -jar target/codescanutil-1.5.0.jar UserDao.java SecurityConfig.java
 
 # Scan multiple directories
-java -jar target/codescanutil-1.0.0.jar module-a/src module-b/src
+java -jar target/codescanutil-1.5.0.jar module-a/src module-b/src
 
 # Custom output path
-java -jar target/codescanutil-1.0.0.jar src/ --output /path/to/scan-report.html
+java -jar target/codescanutil-1.5.0.jar src/ --output /path/to/scan-report.html
 
 # Filter by minimum severity
-java -jar target/codescanutil-1.0.0.jar src/ --severity HIGH
+java -jar target/codescanutil-1.5.0.jar src/ --severity HIGH
 
 # Fail with exit code 1 if HIGH findings exist
-java -jar target/codescanutil-1.0.0.jar src/ --fail-on HIGH
+java -jar target/codescanutil-1.5.0.jar src/ --fail-on HIGH
 
 # Run specific rules only
-java -jar target/codescanutil-1.0.0.jar src/ --rules CX-SQL-001,CX-CRED-001
+java -jar target/codescanutil-1.5.0.jar src/ --rules CX-SQL-001,CX-CRED-001
 
 # Enable online vulnerability scanning (queries OSV.dev + optional NVD)
-java -jar target/codescanutil-1.0.0.jar src/ --online
+java -jar target/codescanutil-1.5.0.jar src/ --online
 
 # Online mode with NVD fallback (set API key first)
 export NVD_API_KEY=your-api-key-here
-java -jar target/codescanutil-1.0.0.jar src/ --online
+java -jar target/codescanutil-1.5.0.jar src/ --online
 ```
 
 ### CLI Options
