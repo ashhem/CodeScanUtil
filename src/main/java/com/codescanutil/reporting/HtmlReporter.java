@@ -61,8 +61,17 @@ public class HtmlReporter implements Reporter {
         }
         html.append("</div>\n");
 
+        // Split findings: SAST vs SQL Quality
+        List<Finding> sastFindings = findings.stream()
+            .filter(f -> !f.ruleId().startsWith("CX-SQLQ")).toList();
+        List<Finding> sqlQualityFindings = findings.stream()
+            .filter(f -> f.ruleId().startsWith("CX-SQLQ")).toList();
+
         // SAST Findings
-        html.append(generateFindingsSection(findings));
+        html.append(generateFindingsSection(sastFindings));
+
+        // SQL Quality (separate section)
+        html.append(generateSqlQualitySection(sqlQualityFindings));
 
         // Dependency Licenses (always shown)
         html.append(generateLicenseSection(result.getDependencyScanResult()));
@@ -166,6 +175,58 @@ public class HtmlReporter implements Reporter {
                     if (f.fix().exampleAfter() != null && !f.fix().exampleAfter().isBlank()) {
                         html.append("<div class=\"code-section secure\">\n");
                         html.append("<div class=\"section-label good\">✓ Secure Alternative:</div>\n");
+                        html.append("<pre class=\"code\">").append(escapeHtml(f.fix().exampleAfter())).append("</pre>\n</div>\n");
+                    }
+                    if (f.fix().description() != null && !f.fix().description().isBlank()) {
+                        html.append("<div class=\"remediation\">").append(escapeHtml(f.fix().description())).append("</div>\n");
+                    }
+                }
+                html.append("</div>\n</td>\n</tr>\n");
+            }
+            html.append("</tbody>\n</table>\n");
+        }
+        html.append("</div>\n");
+        return html.toString();
+    }
+
+    private String generateSqlQualitySection(List<Finding> sqlFindings) {
+        StringBuilder html = new StringBuilder();
+        html.append("<div class=\"dep-section\">\n");
+        html.append("<h2>SQL Quality (").append(sqlFindings.size()).append(")</h2>\n");
+
+        if (sqlFindings.isEmpty()) {
+            html.append("<div class=\"no-findings\">No SQL quality issues detected.</div>\n");
+        } else {
+            html.append("<table class=\"dep-table\">\n");
+            html.append("<thead><tr><th>Severity</th><th>Rule</th><th>File</th><th>Line</th><th>Message</th></tr></thead>\n");
+            html.append("<tbody>\n");
+            for (int i = 0; i < sqlFindings.size(); i++) {
+                Finding f = sqlFindings.get(i);
+                String detailId = "sql-detail-" + i;
+                html.append("<tr class=\"finding-row\" onclick=\"toggleDetail('").append(detailId).append("')\" data-severity=\"").append(f.severity().name()).append("\">\n");
+                html.append("<td><span class=\"badge ").append(f.severity().name().toLowerCase()).append("\">").append(f.severity().name()).append("</span></td>\n");
+                html.append("<td>").append(escapeHtml(f.ruleName())).append("</td>\n");
+                html.append("<td class=\"file-path\">").append(escapeHtml(f.filePath().getFileName().toString())).append("</td>\n");
+                html.append("<td>").append(f.line()).append("</td>\n");
+                html.append("<td>").append(escapeHtml(f.message())).append("</td>\n");
+                html.append("</tr>\n");
+
+                html.append("<tr class=\"detail-row\" id=\"").append(detailId).append("\">\n");
+                html.append("<td colspan=\"5\">\n<div class=\"detail-content\">\n");
+                if (f.codeSnippet() != null && !f.codeSnippet().isBlank()) {
+                    html.append("<div class=\"code-section\">\n");
+                    html.append("<div class=\"section-label\">Code Context:</div>\n");
+                    html.append("<pre class=\"code\">").append(escapeHtml(f.codeSnippet())).append("</pre>\n</div>\n");
+                }
+                if (f.fix() != null) {
+                    if (f.fix().exampleBefore() != null && !f.fix().exampleBefore().isBlank()) {
+                        html.append("<div class=\"code-section vulnerable\">\n");
+                        html.append("<div class=\"section-label bad\">✕ Current Pattern:</div>\n");
+                        html.append("<pre class=\"code\">").append(escapeHtml(f.fix().exampleBefore())).append("</pre>\n</div>\n");
+                    }
+                    if (f.fix().exampleAfter() != null && !f.fix().exampleAfter().isBlank()) {
+                        html.append("<div class=\"code-section secure\">\n");
+                        html.append("<div class=\"section-label good\">✓ Recommended:</div>\n");
                         html.append("<pre class=\"code\">").append(escapeHtml(f.fix().exampleAfter())).append("</pre>\n</div>\n");
                     }
                     if (f.fix().description() != null && !f.fix().description().isBlank()) {

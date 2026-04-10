@@ -94,11 +94,19 @@ public class CodeScanUtil implements Callable<Integer> {
             result.getFilesScanned(),
             result.getTotalLinesScanned(),
             result.getScanDurationMs() / 1000.0);
+        long sastCount = result.getFindings().stream()
+            .filter(f -> !f.ruleId().startsWith("CX-SQLQ")).count();
+        long sqlCount = result.getFindings().stream()
+            .filter(f -> f.ruleId().startsWith("CX-SQLQ")).count();
+
         System.out.printf("SAST Findings: %d HIGH | %d MEDIUM | %d LOW | %d INFO%n",
             result.getCount(Severity.HIGH),
             result.getCount(Severity.MEDIUM),
             result.getCount(Severity.LOW),
             result.getCount(Severity.INFO));
+        if (sqlCount > 0) {
+            System.out.printf("SQL Quality: %d issue(s) found%n", sqlCount);
+        }
 
         if (!depResult.getLicenses().isEmpty()) {
             long nonPermissive = depResult.getNonPermissiveLicenses().size();

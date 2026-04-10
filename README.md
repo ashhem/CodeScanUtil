@@ -1,6 +1,6 @@
 # CodeScanUtil
 
-A lightweight Java static analysis CLI tool that scans source code for common security vulnerabilities. Targets **14 SAST rules** covering **9 of 10 OWASP Top 10:2025 categories**, with optional online dependency vulnerability scanning. Uses AST-based pattern matching with intra-method taint tracking. Generates a self-contained HTML report with findings, code context, secure alternatives, dependency licenses, and vulnerability data.
+A lightweight Java static analysis CLI tool that scans source code for common security vulnerabilities. Targets **14 SAST security rules + 2 SQL quality rules** covering **9 of 10 OWASP Top 10:2025 categories**, with optional online dependency vulnerability scanning. Uses AST-based pattern matching with intra-method taint tracking. Generates a self-contained HTML report with findings, code context, secure alternatives, dependency licenses, and vulnerability data.
 
 > **Disclaimer**: CodeScanUtil is a lightweight static analysis utility created to address a practical need — catching common Java security vulnerabilities early in the development cycle. It is shared as open-source in the hope that others facing similar challenges may find it useful.
 >
@@ -101,7 +101,7 @@ java -jar target/codescanutil-1.0.0.jar src/ --online
 
 ## Features
 
-### Security Rules (14)
+### Security Rules (14) + SQL Quality Rules (2)
 
 | Rule ID | SAST Query Name | CWE | Severity | What It Detects |
 |---------|---------------|-----|----------|-----------------|
@@ -119,6 +119,13 @@ java -jar target/codescanutil-1.0.0.jar src/ --online
 | CX-EXCEPT-001 | Improper_Exception_Handling | 755 | MEDIUM | Empty catch blocks, overly broad catch, printStackTrace(), error detail leakage, missing try-with-resources |
 | CX-HARDCODE-001 | Hardcoded_Environment_Config | 547 | MEDIUM | Hardcoded IP addresses, absolute file paths, internal/private URLs |
 | CX-INFO-001 | Information_Exposure | 200 | MEDIUM | Internal domain names, internal emails, confidentiality markers, configurable sensitive terms |
+
+**SQL Quality Rules** (reported separately from security findings):
+
+| Rule ID | SAST Query Name | CWE | Severity | What It Detects |
+|---------|---------------|-----|----------|-----------------|
+| CX-SQLQ-001 | SQL_Anti_Pattern | 1049 | MEDIUM-HIGH | SELECT *, UPDATE/DELETE without WHERE, LIKE with leading wildcard, ORDER BY without LIMIT, SELECT DISTINCT, OR in WHERE |
+| CX-SQLQ-002 | Inefficient_Data_Access | 1073 | HIGH-LOW | N+1 queries (query/findById in loop), findAll()+stream().filter(), @OneToMany(fetch=EAGER), unbounded queries |
 
 ### OWASP Top 10:2025 Coverage
 
@@ -279,7 +286,8 @@ CodeScanUtil/
 │   │   ├── ssrf/                              # SSRF rule
 │   │   ├── exceptions/                        # Exception Handling rule
 │   │   ├── hardcodedconfig/                   # Hardcoded Environment Config rule
-│   │   └── infodisclosure/                    # Information Exposure rule
+│   │   ├── infodisclosure/                    # Information Exposure rule
+│   │   └── sqlquality/                        # SQL Quality rules (anti-patterns + inefficient access)
 │   ├── dependencies/
 │   │   ├── DependencyScanner.java             # Orchestrator: POM → license check → vuln scan
 │   │   ├── PomParser.java                     # Parse pom.xml, extract dependencies

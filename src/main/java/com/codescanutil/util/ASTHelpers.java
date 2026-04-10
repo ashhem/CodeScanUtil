@@ -5,6 +5,10 @@ import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.*;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
+import com.github.javaparser.ast.stmt.DoStmt;
+import com.github.javaparser.ast.stmt.ForEachStmt;
+import com.github.javaparser.ast.stmt.ForStmt;
+import com.github.javaparser.ast.stmt.WhileStmt;
 
 import java.util.Optional;
 import java.util.Set;
@@ -100,6 +104,21 @@ public final class ASTHelpers {
                     || type.contains("Remediation") || type.contains("Fix")) {
                     return true;
                 }
+            }
+            current = current.getParentNode().orElse(null);
+        }
+        return false;
+    }
+
+    public static boolean isInsideLoop(Node node) {
+        Node current = node.getParentNode().orElse(null);
+        while (current != null) {
+            if (current instanceof ForStmt || current instanceof ForEachStmt
+                || current instanceof WhileStmt || current instanceof DoStmt) {
+                return true;
+            }
+            if (current instanceof MethodDeclaration) {
+                return false;
             }
             current = current.getParentNode().orElse(null);
         }

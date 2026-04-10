@@ -22,3 +22,6 @@ Thumbs.db
 # Sensitive terms (user-specific, should not be committed)
 # The .example.txt file IS committed as a template
 .codescanutil-sensitive-terms.txt
+
+# Internal documentation
+how-it-works.html

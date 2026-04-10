@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeScanUtil — Security Scan Report</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f6fa; color: #2d3436; line-height: 1.6; }
+.header { background: linear-gradient(135deg, #2c3e50, #3498db); color: white; padding: 24px 32px; }
+.header h1 { font-size: 1.5em; font-weight: 600; }
+.header .meta { font-size: 0.9em; opacity: 0.85; margin-top: 4px; }
+.summary-section { padding: 24px 32px 8px; }
+.summary-section h2 { margin-bottom: 12px; font-size: 1.2em; }
+.summary-grid { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
+.summary-item { background: white; padding: 10px 16px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 0.9em; }
+.file-list-toggle { cursor: pointer; font-size: 0.9em; color: #636e72; margin-top: 8px; }
+.file-list { padding: 8px 16px; background: white; border-radius: 6px; margin-top: 6px; font-size: 0.85em; line-height: 1.8; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.dashboard { display: flex; gap: 16px; padding: 16px 32px; flex-wrap: wrap; }
+.severity-card { background: white; border-radius: 8px; padding: 20px 28px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 120px; border-top: 4px solid #ccc; }
+.severity-card.high { border-top-color: #e74c3c; }
+.severity-card.medium { border-top-color: #f39c12; }
+.severity-card.low { border-top-color: #3498db; }
+.severity-card.info { border-top-color: #95a5a6; }
+.severity-card .count { font-size: 2em; font-weight: 700; }
+.severity-card .label { font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; color: #636e72; }
+.findings-section { padding: 0 32px 32px; }
+.findings-section h2 { margin-bottom: 16px; font-size: 1.2em; }
+.dep-section { padding: 0 32px 32px; }
+.dep-section h2 { margin-bottom: 16px; font-size: 1.2em; }
+.dep-banner { padding: 16px 24px; border-radius: 8px; font-size: 0.95em; margin-bottom: 12px; }
+.dep-banner.not-run { background: #f0f0f0; color: #7f8c8d; border-left: 4px solid #95a5a6; }
+.dep-banner.warning { background: #fef3e2; color: #856404; border-left: 4px solid #f39c12; }
+.dep-banner.clean { background: #eaf7ed; color: #27ae60; border-left: 4px solid #27ae60; }
+.dep-table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.dep-table thead { background: #f8f9fa; }
+.dep-table th { padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; color: #636e72; }
+.dep-table td { padding: 10px 16px; border-top: 1px solid #f0f0f0; font-size: 0.9em; }
+.dep-table a { color: #2980b9; text-decoration: none; }
+.dep-table a:hover { text-decoration: underline; }
+tr.non-permissive { background: #fef3e2; }
+.badge.permissive { background: #eaf7ed; color: #27ae60; }
+.badge.non-permissive { background: #fde8e8; color: #c0392b; }
+.filters { display: flex; gap: 12px; margin-bottom: 16px; }
+.filters input, .filters select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9em; }
+.filters input { flex: 1; max-width: 400px; }
+table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+thead { background: #f8f9fa; }
+th { padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; color: #636e72; cursor: pointer; user-select: none; }
+th:hover { background: #e9ecef; }
+td { padding: 10px 16px; border-top: 1px solid #f0f0f0; font-size: 0.9em; }
+.finding-row { cursor: pointer; transition: background 0.15s; }
+.finding-row:hover { background: #f8f9fa; }
+.detail-row { display: none; }
+.detail-row.visible { display: table-row; }
+.detail-content { padding: 16px; background: #fafbfc; border-radius: 6px; }
+.detail-header { margin-bottom: 12px; }
+.badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75em; font-weight: 600; text-transform: uppercase; }
+.badge.high { background: #fde8e8; color: #c0392b; }
+.badge.medium { background: #fef3e2; color: #e67e22; }
+.badge.low { background: #e8f4fd; color: #2980b9; }
+.badge.info { background: #f0f0f0; color: #7f8c8d; }
+.code-section { margin: 8px 0; }
+.section-label { font-size: 0.85em; font-weight: 600; margin-bottom: 4px; }
+.section-label.bad { color: #c0392b; }
+.section-label.good { color: #27ae60; }
+pre.code { background: #2d3436; color: #dfe6e9; padding: 12px 16px; border-radius: 6px; overflow-x: auto; font-size: 0.85em; line-height: 1.5; }
+.vulnerable pre.code { border-left: 3px solid #e74c3c; }
+.secure pre.code { border-left: 3px solid #27ae60; }
+.remediation { margin-top: 8px; padding: 10px 14px; background: #eaf7ed; border-radius: 6px; font-size: 0.9em; color: #2d6a4f; }
+.no-findings { text-align: center; padding: 40px; color: #27ae60; font-size: 1.1em; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.file-path { font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace; font-size: 0.85em; }
+.footer { text-align: center; padding: 24px; color: #95a5a6; font-size: 0.8em; }
+@media print { .filters { display: none; } .detail-row { display: table-row !important; } body { background: white; } }
+</style>
+</head>
+<body>
+<div class="header">
+<h1>CodeScanUtil — Security Scan Report</h1>
+<div class="meta">Date: 2026-04-10 12:20 | Files: 1 | Lines: 133 | Time: 0.3s</div>
+</div>
+<div class="summary-section">
+<h2>Scan Summary</h2>
+<div class="summary-grid">
+<div class="summary-item"><strong>Files Scanned:</strong> 1</div>
+<div class="summary-item"><strong>Total Lines:</strong> 133</div>
+<div class="summary-item"><strong>Scan Duration:</strong> 0.3s</div>
+<div class="summary-item"><strong>Rules Applied:</strong> 14</div>
+</div>
+<details open>
+<summary class="file-list-toggle">Scanned Files (1)</summary>
+<div class="file-list">
+<code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code><br>
+</div>
+</details>
+</div>
+<div class="dashboard">
+<div class="severity-card high">
+<div class="count">12</div>
+<div class="label">HIGH</div>
+</div>
+<div class="severity-card medium">
+<div class="count">5</div>
+<div class="label">MEDIUM</div>
+</div>
+<div class="severity-card low">
+<div class="count">3</div>
+<div class="label">LOW</div>
+</div>
+<div class="severity-card info">
+<div class="count">1</div>
+<div class="label">INFO</div>
+</div>
+</div>
+<div class="findings-section">
+<h2>SAST Findings (13)</h2>
+<div class="filters">
+<input type="text" id="searchBox" placeholder="Filter by file, rule, or message..." onkeyup="filterTable()">
+<select id="severityFilter" onchange="filterTable()">
+<option value="">All Severities</option>
+<option value="HIGH">HIGH</option>
+<option value="MEDIUM">MEDIUM</option>
+<option value="LOW">LOW</option>
+<option value="INFO">INFO</option>
+</select>
+</div>
+<table id="findingsTable">
+<thead><tr><th onclick="sortTable(0)">Severity</th><th onclick="sortTable(1)">Rule</th><th onclick="sortTable(2)">CWE</th><th onclick="sortTable(3)">File</th><th onclick="sortTable(4)">Line</th><th>Message</th></tr></thead>
+<tbody>
+<tr class="finding-row" onclick="toggleDetail('detail-0')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>SQL_Injection</td>
+<td>CWE-89</td>
+<td class="file-path">InsecureApp.java</td>
+<td>28</td>
+<td>String concatenation in SQL query passed to executeQuery(). This may allow SQL injection attacks.</td>
+</tr>
+<tr class="detail-row" id="detail-0">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] SQL_Injection (CWE-89)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 28</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  27│         String query = &quot;SELECT * FROM users WHERE name = &#39;&quot; + userInput + &quot;&#39;&quot;;
+  28│         ResultSet rs = stmt.executeQuery(query);
+  29│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">String query = &quot;SELECT * FROM users WHERE name = &#39;&quot; + userName + &quot;&#39;&quot;;
+ResultSet rs = stmt.executeQuery(query);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">PreparedStatement ps = conn.prepareStatement(&quot;SELECT * FROM users WHERE name = ?&quot;);
+ps.setString(1, userName);
+ResultSet rs = ps.executeQuery();</pre>
+</div>
+<div class="remediation">Use parameterized queries to prevent SQL injection. For JDBC use PreparedStatement with ? placeholders. For JPA/Hibernate use named parameters (:param). For Spring JdbcTemplate use ? placeholders.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-1')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>SQL_Injection</td>
+<td>CWE-89</td>
+<td class="file-path">InsecureApp.java</td>
+<td>120</td>
+<td>String concatenation in SQL query passed to executeQuery(). This may allow SQL injection attacks.</td>
+</tr>
+<tr class="detail-row" id="detail-1">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] SQL_Injection (CWE-89)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 120</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 119│         for (int id : userIds) {
+ 120│             stmt.executeQuery(&quot;SELECT * FROM orders WHERE user_id = &quot; + id);
+ 121│         }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">String query = &quot;SELECT * FROM users WHERE name = &#39;&quot; + userName + &quot;&#39;&quot;;
+ResultSet rs = stmt.executeQuery(query);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">PreparedStatement ps = conn.prepareStatement(&quot;SELECT * FROM users WHERE name = ?&quot;);
+ps.setString(1, userName);
+ResultSet rs = ps.executeQuery();</pre>
+</div>
+<div class="remediation">Use parameterized queries to prevent SQL injection. For JDBC use PreparedStatement with ? placeholders. For JPA/Hibernate use named parameters (:param). For Spring JdbcTemplate use ? placeholders.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-2')" data-severity="INFO">
+<td><span class="badge info">INFO</span></td>
+<td>Use_of_Broken_Cryptographic_Algorithm</td>
+<td>CWE-327</td>
+<td class="file-path">InsecureApp.java</td>
+<td>33</td>
+<td>Weak hash algorithm &#39;MD5&#39; used. Appears to be non-security context (checksum/ETag).</td>
+</tr>
+<tr class="detail-row" id="detail-2">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[INFO] Use_of_Broken_Cryptographic_Algorithm (CWE-327)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 33</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  32│     public byte[] hashPassword(String password) throws Exception {
+  33│         MessageDigest md = MessageDigest.getInstance(&quot;MD5&quot;);
+  34│         return md.digest(password.getBytes());
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">MessageDigest md = MessageDigest.getInstance(&quot;MD5&quot;);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">MessageDigest md = MessageDigest.getInstance(&quot;SHA-256&quot;);
+// For passwords: use BCrypt.hashpw(password, BCrypt.gensalt())</pre>
+</div>
+<div class="remediation">Use SHA-256 or SHA-3 for general hashing. Use bcrypt, scrypt, or Argon2 for password hashing.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-3')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Use_of_Broken_Cryptographic_Algorithm</td>
+<td>CWE-327</td>
+<td class="file-path">InsecureApp.java</td>
+<td>38</td>
+<td>Weak cipher algorithm &#39;DES&#39; used. DES, 3DES, RC2, RC4, and Blowfish are considered insecure.</td>
+</tr>
+<tr class="detail-row" id="detail-3">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Use_of_Broken_Cryptographic_Algorithm (CWE-327)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 38</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  37│     public void insecureEncryption() throws Exception {
+  38│         Cipher cipher = Cipher.getInstance(&quot;DES/ECB/PKCS5Padding&quot;);
+  39│         SecretKeySpec key = new SecretKeySpec(&quot;mykey1234567890!&quot;.getBytes(), &quot;AES&quot;);
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">Cipher cipher = Cipher.getInstance(&quot;DES/ECB/PKCS5Padding&quot;);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">Cipher cipher = Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;);</pre>
+</div>
+<div class="remediation">Use AES-256 in GCM mode for encryption. Never use ECB mode.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-4')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Use_of_Broken_Cryptographic_Algorithm</td>
+<td>CWE-327</td>
+<td class="file-path">InsecureApp.java</td>
+<td>39</td>
+<td>Hardcoded cryptographic key in SecretKeySpec. Keys must be generated dynamically or loaded from a secure key store.</td>
+</tr>
+<tr class="detail-row" id="detail-4">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Use_of_Broken_Cryptographic_Algorithm (CWE-327)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 39</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  38│         Cipher cipher = Cipher.getInstance(&quot;DES/ECB/PKCS5Padding&quot;);
+  39│         SecretKeySpec key = new SecretKeySpec(&quot;mykey1234567890!&quot;.getBytes(), &quot;AES&quot;);
+  40│         SSLContext ssl = SSLContext.getInstance(&quot;TLSv1&quot;);
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">new SecretKeySpec(&quot;hardcodedkey12345&quot;.getBytes(), &quot;AES&quot;);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">KeyGenerator keyGen = KeyGenerator.getInstance(&quot;AES&quot;);
+keyGen.init(256);
+SecretKey key = keyGen.generateKey();</pre>
+</div>
+<div class="remediation">Never hardcode cryptographic keys or IVs. Generate them dynamically using SecureRandom.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-5')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Use_of_Broken_Cryptographic_Algorithm</td>
+<td>CWE-327</td>
+<td class="file-path">InsecureApp.java</td>
+<td>40</td>
+<td>Insecure TLS/SSL version &#39;TLSv1&#39;. Use TLSv1.2 or TLSv1.3.</td>
+</tr>
+<tr class="detail-row" id="detail-5">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Use_of_Broken_Cryptographic_Algorithm (CWE-327)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 40</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  39│         SecretKeySpec key = new SecretKeySpec(&quot;mykey1234567890!&quot;.getBytes(), &quot;AES&quot;);
+  40│         SSLContext ssl = SSLContext.getInstance(&quot;TLSv1&quot;);
+  41│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">SSLContext.getInstance(&quot;TLSv1&quot;);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">SSLContext.getInstance(&quot;TLSv1.3&quot;);</pre>
+</div>
+<div class="remediation">Use TLSv1.2 or TLSv1.3. Older versions have known vulnerabilities.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-6')" data-severity="MEDIUM">
+<td><span class="badge medium">MEDIUM</span></td>
+<td>Absolute_Path_Traversal</td>
+<td>CWE-23</td>
+<td class="file-path">InsecureApp.java</td>
+<td>56</td>
+<td>Potential path traversal: file path built via string concatenation with non-literal input.</td>
+</tr>
+<tr class="detail-row" id="detail-6">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[MEDIUM] Absolute_Path_Traversal (CWE-23)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 56</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  55│     public void readFile(@RequestParam String fileName) throws Exception {
+  56│         File file = new File(&quot;/uploads/&quot; + fileName);
+  57│         InputStream is = new FileInputStream(file);
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">File file = new File(basePath + userInput);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">Path basePath = Paths.get(&quot;/allowed/base/dir&quot;).toRealPath();
+Path userPath = basePath.resolve(userInput).normalize();
+if (!userPath.startsWith(basePath)) {
+    throw new SecurityException(&quot;Path traversal attempt&quot;);
+}</pre>
+</div>
+<div class="remediation">Validate and canonicalize file paths. Ensure the resolved path stays within the expected base directory.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-7')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Command_Injection</td>
+<td>CWE-78</td>
+<td class="file-path">InsecureApp.java</td>
+<td>45</td>
+<td>Command injection: string concatenation in Runtime.exec() argument. User input may be injected into OS command.</td>
+</tr>
+<tr class="detail-row" id="detail-7">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Command_Injection (CWE-78)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 45</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  44│     public void runCommand(String userCmd) throws Exception {
+  45│         Runtime.getRuntime().exec(&quot;cmd /c &quot; + userCmd);
+  46│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">Runtime.getRuntime().exec(&quot;cmd /c &quot; + userInput);</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">ProcessBuilder pb = new ProcessBuilder(&quot;program&quot;, &quot;--flag&quot;, sanitizedArg);
+// Validate sanitizedArg against an allowlist before use</pre>
+</div>
+<div class="remediation">Avoid executing OS commands with user input. Use ProcessBuilder with an explicit argument array and validate input against an allowlist. Never use shell interpreters (bash -c, cmd /c) with dynamic input.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-8')" data-severity="MEDIUM">
+<td><span class="badge medium">MEDIUM</span></td>
+<td>Deserialization_of_Untrusted_Data</td>
+<td>CWE-502</td>
+<td class="file-path">InsecureApp.java</td>
+<td>50</td>
+<td>ObjectInputStream created. Ensure readObject() is protected with an ObjectInputFilter.</td>
+</tr>
+<tr class="detail-row" id="detail-8">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[MEDIUM] Deserialization_of_Untrusted_Data (CWE-502)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 50</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  49│     public Object deserialize(InputStream input) throws Exception {
+  50│         ObjectInputStream ois = new ObjectInputStream(input);
+  51│         return ois.readObject();
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">ObjectInputStream ois = new ObjectInputStream(input);
+Object obj = ois.readObject();</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">// Use JSON instead:
+ObjectMapper mapper = new ObjectMapper();
+MyClass obj = mapper.readValue(input, MyClass.class);
+
+// If ObjectInputStream is required:
+ObjectInputFilter filter = ObjectInputFilter.Config.createFilter(&quot;com.myapp.**;!*&quot;);
+ois.setObjectInputFilter(filter);</pre>
+</div>
+<div class="remediation">Avoid Java native deserialization of untrusted data. Use JSON (Jackson/Gson) instead. If required, use ObjectInputFilter with an allowlist of permitted classes.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-9')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Deserialization_of_Untrusted_Data</td>
+<td>CWE-502</td>
+<td class="file-path">InsecureApp.java</td>
+<td>51</td>
+<td>Insecure deserialization: ObjectInputStream.readObject() without ObjectInputFilter. This can lead to remote code execution.</td>
+</tr>
+<tr class="detail-row" id="detail-9">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Deserialization_of_Untrusted_Data (CWE-502)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 51</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  50│         ObjectInputStream ois = new ObjectInputStream(input);
+  51│         return ois.readObject();
+  52│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">ObjectInputStream ois = new ObjectInputStream(input);
+Object obj = ois.readObject();</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">// Use JSON instead:
+ObjectMapper mapper = new ObjectMapper();
+MyClass obj = mapper.readValue(input, MyClass.class);
+
+// If ObjectInputStream is required:
+ObjectInputFilter filter = ObjectInputFilter.Config.createFilter(&quot;com.myapp.**;!*&quot;);
+ois.setObjectInputFilter(filter);</pre>
+</div>
+<div class="remediation">Avoid Java native deserialization of untrusted data. Use JSON (Jackson/Gson) instead. If required, use ObjectInputFilter with an allowlist of permitted classes.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-10')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Server_Side_Request_Forgery</td>
+<td>CWE-918</td>
+<td class="file-path">InsecureApp.java</td>
+<td>62</td>
+<td>Potential SSRF: user-controlled URL in new URL() constructor.</td>
+</tr>
+<tr class="detail-row" id="detail-10">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[HIGH] Server_Side_Request_Forgery (CWE-918)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 62</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  61│     public void fetchUrl(String userUrl) throws Exception {
+  62│         URL url = new URL(userUrl);
+  63│         InputStream stream = url.openStream();
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">URL url = new URL(userInput);
+InputStream in = url.openStream();</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">URI uri = URI.create(userInput);
+String host = uri.getHost();
+if (!ALLOWED_HOSTS.contains(host)) {
+    throw new SecurityException(&quot;SSRF: host not allowed: &quot; + host);
+}
+// Also validate the resolved IP is not a private/internal address</pre>
+</div>
+<div class="remediation">Validate URLs against an allowlist of permitted domains/IPs. Never allow user input to control the full URL. Block internal/private IP ranges (10.x, 172.16-31.x, 192.168.x, 127.x, 169.254.x).</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-11')" data-severity="MEDIUM">
+<td><span class="badge medium">MEDIUM</span></td>
+<td>Improper_Exception_Handling</td>
+<td>CWE-755</td>
+<td class="file-path">InsecureApp.java</td>
+<td>71</td>
+<td>Empty catch block swallows Exception exception silently.</td>
+</tr>
+<tr class="detail-row" id="detail-11">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[MEDIUM] Improper_Exception_Handling (CWE-755)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 71</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  70│             riskyOperation();
+  71│         } catch (Exception e) {
+  72│             // swallowed
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">catch (Exception e) {
+    // empty
+}</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">catch (IOException e) {
+    logger.error(&quot;Operation failed&quot;, e);
+}</pre>
+</div>
+<div class="remediation">Log exceptions at minimum. Empty catch blocks silently swallow errors and make debugging impossible.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('detail-12')" data-severity="LOW">
+<td><span class="badge low">LOW</span></td>
+<td>Improper_Exception_Handling</td>
+<td>CWE-755</td>
+<td class="file-path">InsecureApp.java</td>
+<td>79</td>
+<td>Overly broad catch(Exception). Catch specific exception types instead.</td>
+</tr>
+<tr class="detail-row" id="detail-12">
+<td colspan="6">
+<div class="detail-content">
+<div class="detail-header"><strong>[LOW] Improper_Exception_Handling (CWE-755)</strong><br>File: <code>src/test/java/com/codescanutil/testdata/sample3/InsecureApp.java</code> Line: 79</div>
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  78│             riskyOperation();
+  79│         } catch (Exception e) {
+  80│             e.printStackTrace();
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Vulnerable Pattern:</div>
+<pre class="code">catch (Exception e) {
+    handleError(e);
+}</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Secure Alternative:</div>
+<pre class="code">catch (IOException | SQLException e) {
+    logger.error(&quot;Specific error&quot;, e);
+}</pre>
+</div>
+<div class="remediation">Catch specific exception types instead of generic Exception/Throwable.</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="dep-section">
+<h2>SQL Quality (8)</h2>
+<table class="dep-table">
+<thead><tr><th>Severity</th><th>Rule</th><th>File</th><th>Line</th><th>Message</th></tr></thead>
+<tbody>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-0')" data-severity="MEDIUM">
+<td><span class="badge medium">MEDIUM</span></td>
+<td>SQL_Anti_Pattern</td>
+<td class="file-path">InsecureApp.java</td>
+<td>89</td>
+<td>SELECT * fetches all columns. Specify only the columns you need.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-0">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  88│         Statement stmt = conn.createStatement();
+  89│         stmt.executeQuery(&quot;SELECT * FROM orders WHERE status = &#39;pending&#39;&quot;);
+  90│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">SELECT * FROM users WHERE id = ?</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">SELECT id, name, email FROM users WHERE id = ?</pre>
+</div>
+<div class="remediation">Specify only the columns you need. SELECT * fetches unnecessary data, wastes bandwidth, and breaks when the schema changes.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-1')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>SQL_Anti_Pattern</td>
+<td class="file-path">InsecureApp.java</td>
+<td>95</td>
+<td>UPDATE statement without WHERE clause. This will modify ALL rows in the table.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-1">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code">  94│         Statement stmt = conn.createStatement();
+  95│         stmt.executeUpdate(&quot;UPDATE users SET status = &#39;inactive&#39;&quot;);
+  96│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">UPDATE users SET status = &#39;inactive&#39;</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">UPDATE users SET status = &#39;inactive&#39; WHERE last_login &lt; &#39;2024-01-01&#39;</pre>
+</div>
+<div class="remediation">Always include a WHERE clause in UPDATE statements. Without it, ALL rows in the table will be modified.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-2')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>SQL_Anti_Pattern</td>
+<td class="file-path">InsecureApp.java</td>
+<td>101</td>
+<td>DELETE statement without WHERE clause. This will delete ALL rows in the table.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-2">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 100│         Statement stmt = conn.createStatement();
+ 101│         stmt.executeUpdate(&quot;DELETE FROM temp_data&quot;);
+ 102│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">DELETE FROM sessions</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">DELETE FROM sessions WHERE expired_at &lt; NOW()</pre>
+</div>
+<div class="remediation">Always include a WHERE clause in DELETE statements. Without it, ALL rows in the table will be deleted.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-3')" data-severity="MEDIUM">
+<td><span class="badge medium">MEDIUM</span></td>
+<td>SQL_Anti_Pattern</td>
+<td class="file-path">InsecureApp.java</td>
+<td>107</td>
+<td>LIKE with leading wildcard (&#39;%...&#39;) prevents index usage, causing a full table scan.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-3">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 106│         Statement stmt = conn.createStatement();
+ 107│         stmt.executeQuery(&quot;SELECT name FROM products WHERE description LIKE &#39;%discount%&#39;&quot;);
+ 108│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">SELECT * FROM products WHERE name LIKE &#39;%phone%&#39;</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">-- Use full-text search:
+SELECT * FROM products WHERE MATCH(name) AGAINST(&#39;phone&#39;)
+-- Or use a suffix/prefix search:
+SELECT * FROM products WHERE name LIKE &#39;phone%&#39;</pre>
+</div>
+<div class="remediation">Leading wildcard in LIKE prevents index usage, causing a full table scan. Consider full-text search or restructure the query.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-4')" data-severity="LOW">
+<td><span class="badge low">LOW</span></td>
+<td>SQL_Anti_Pattern</td>
+<td class="file-path">InsecureApp.java</td>
+<td>113</td>
+<td>ORDER BY without LIMIT sorts the entire result set. Add LIMIT for pagination.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-4">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 112│         Statement stmt = conn.createStatement();
+ 113│         stmt.executeQuery(&quot;SELECT name, email FROM users ORDER BY last_login DESC&quot;);
+ 114│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">SELECT name FROM users ORDER BY created_at DESC</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">SELECT name FROM users ORDER BY created_at DESC LIMIT 100</pre>
+</div>
+<div class="remediation">ORDER BY without LIMIT sorts the entire result set in memory. Add LIMIT/pagination to bound the result.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-5')" data-severity="LOW">
+<td><span class="badge low">LOW</span></td>
+<td>Inefficient_Data_Access</td>
+<td class="file-path">InsecureApp.java</td>
+<td>113</td>
+<td>Unbounded SELECT query without WHERE clause or LIMIT. This fetches the entire table and can cause memory/performance issues.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-5">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 112│         Statement stmt = conn.createStatement();
+ 113│         stmt.executeQuery(&quot;SELECT name, email FROM users ORDER BY last_login DESC&quot;);
+ 114│     }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">SELECT name, email FROM users</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">SELECT name, email FROM users LIMIT 100
+// Or with Spring Data:
+Page&lt;User&gt; findAll(Pageable pageable);</pre>
+</div>
+<div class="remediation">Query without LIMIT/pagination fetches the entire table. Add LIMIT or use Spring Data Pageable for bounded results.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-6')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Inefficient_Data_Access</td>
+<td class="file-path">InsecureApp.java</td>
+<td>120</td>
+<td>Database query inside a loop (N+1 problem). executeQuery() is called per iteration instead of using a single batch query.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-6">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 119│         for (int id : userIds) {
+ 120│             stmt.executeQuery(&quot;SELECT * FROM orders WHERE user_id = &quot; + id);
+ 121│         }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">for (Long id : ids) {
+    User user = userDao.findById(id); // N queries!
+}</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">List&lt;User&gt; users = userDao.findAllById(ids); // 1 query
+// Or use: SELECT * FROM users WHERE id IN (:ids)</pre>
+</div>
+<div class="remediation">Query inside a loop causes N+1 problem — one query per iteration instead of a single batch query. This can cause thousands of database round-trips.</div>
+</div>
+</td>
+</tr>
+<tr class="finding-row" onclick="toggleDetail('sql-detail-7')" data-severity="HIGH">
+<td><span class="badge high">HIGH</span></td>
+<td>Inefficient_Data_Access</td>
+<td class="file-path">InsecureApp.java</td>
+<td>127</td>
+<td>Database query inside a loop (N+1 problem). findById() is called per iteration instead of using a single batch query.</td>
+</tr>
+<tr class="detail-row" id="sql-detail-7">
+<td colspan="5">
+<div class="detail-content">
+<div class="code-section">
+<div class="section-label">Code Context:</div>
+<pre class="code"> 126│         for (Long id : ids) {
+ 127│             findById(id);
+ 128│         }
+</pre>
+</div>
+<div class="code-section vulnerable">
+<div class="section-label bad">✕ Current Pattern:</div>
+<pre class="code">for (Long id : ids) {
+    User user = userDao.findById(id); // N queries!
+}</pre>
+</div>
+<div class="code-section secure">
+<div class="section-label good">✓ Recommended:</div>
+<pre class="code">List&lt;User&gt; users = userDao.findAllById(ids); // 1 query
+// Or use: SELECT * FROM users WHERE id IN (:ids)</pre>
+</div>
+<div class="remediation">Query inside a loop causes N+1 problem — one query per iteration instead of a single batch query. This can cause thousands of database round-trips.</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="dep-section">
+<h2>Dependency Licenses</h2>
+<table class="dep-table">
+<thead><tr><th>Dependency</th><th>Version</th><th>License</th><th>Status</th><th>Source</th></tr></thead>
+<tbody>
+<tr class="permissive">
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td>Unknown</td>
+<td><span class="badge permissive">Unknown</span></td>
+<td>unknown</td>
+</tr>
+<tr class="permissive">
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td>Unknown</td>
+<td><span class="badge permissive">Unknown</span></td>
+<td>unknown</td>
+</tr>
+<tr class="permissive">
+<td class="file-path">commons-collections:commons-collections</td>
+<td>3.2.1</td>
+<td>Unknown</td>
+<td><span class="badge permissive">Unknown</span></td>
+<td>unknown</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="dep-section">
+<h2>Dependency Vulnerabilities</h2>
+<table class="dep-table">
+<thead><tr><th>Severity</th><th>Dependency</th><th>Version</th><th>Vuln ID</th><th>CVSS</th><th>Summary</th><th>Fix Version</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-7rjr-3q55-vv33" target="_blank">GHSA-7rjr-3q55-vv33</a></td>
+<td>9.5</td>
+<td>Incomplete fix for Apache Log4j vulnerability</td>
+<td>2.16.0</td>
+</tr>
+<tr>
+<td><span class="badge medium">MEDIUM</span></td>
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-8489-44mv-ggj8" target="_blank">GHSA-8489-44mv-ggj8</a></td>
+<td>5.5</td>
+<td>Improper Input Validation and Injection in Apache Log4j2</td>
+<td>2.3.2</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q" target="_blank">GHSA-jfh8-c2jp-5v3q</a></td>
+<td>9.5</td>
+<td>Remote code injection in Log4j</td>
+<td>2.15.0</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-p6xc-xr62-6r2g" target="_blank">GHSA-p6xc-xr62-6r2g</a></td>
+<td>8.0</td>
+<td>Apache Log4j2 vulnerable to Improper Input Validation and Uncontrolled Recursion</td>
+<td>2.12.3</td>
+</tr>
+<tr>
+<td><span class="badge medium">MEDIUM</span></td>
+<td class="file-path">org.apache.logging.log4j:log4j-core</td>
+<td>2.14.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-vc5p-v9hr-52mj" target="_blank">GHSA-vc5p-v9hr-52mj</a></td>
+<td>5.5</td>
+<td>Apache Log4j does not verify the TLS hostname in its Socket Appender</td>
+<td>2.25.3</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-27xj-rqx5-2255" target="_blank">GHSA-27xj-rqx5-2255</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-288c-cq4h-88gq" target="_blank">GHSA-288c-cq4h-88gq</a></td>
+<td>8.0</td>
+<td>XML External Entity (XXE) Injection in Jackson Databind</td>
+<td>2.6.7.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-4w82-r329-3q67" target="_blank">GHSA-4w82-r329-3q67</a></td>
+<td>9.5</td>
+<td>Deserialization of Untrusted Data in jackson-databind</td>
+<td>2.6.7.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-57j2-w4cx-62h2" target="_blank">GHSA-57j2-w4cx-62h2</a></td>
+<td>8.0</td>
+<td>Deeply nested json in jackson-databind</td>
+<td>2.13.2.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-58pp-9c76-5625" target="_blank">GHSA-58pp-9c76-5625</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-5949-rw7g-wx7w" target="_blank">GHSA-5949-rw7g-wx7w</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in jackson-databind</td>
+<td>2.9.10.7</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-5p34-5m6p-p58g" target="_blank">GHSA-5p34-5m6p-p58g</a></td>
+<td>9.5</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-5r5r-6hpj-8gg9" target="_blank">GHSA-5r5r-6hpj-8gg9</a></td>
+<td>8.0</td>
+<td>Serialization gadget exploit in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-5ww9-j83m-q7qx" target="_blank">GHSA-5ww9-j83m-q7qx</a></td>
+<td>8.0</td>
+<td>Information exposure in FasterXML jackson-databind</td>
+<td>2.9.9</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-6fpp-rgj9-8rwc" target="_blank">GHSA-6fpp-rgj9-8rwc</a></td>
+<td>9.5</td>
+<td>Deserialization of untrusted data in FasterXML jackson-databind</td>
+<td>2.9.9.2</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-758m-v56v-grj4" target="_blank">GHSA-758m-v56v-grj4</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-85cw-hj65-qqv9" target="_blank">GHSA-85cw-hj65-qqv9</a></td>
+<td>9.5</td>
+<td>Polymorphic Typing issue in FasterXML jackson-databind</td>
+<td>2.9.10</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-89qr-369f-5m5x" target="_blank">GHSA-89qr-369f-5m5x</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-8c4j-34r4-xr8g" target="_blank">GHSA-8c4j-34r4-xr8g</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-8w26-6f25-cm9x" target="_blank">GHSA-8w26-6f25-cm9x</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-95cm-88f5-f2c7" target="_blank">GHSA-95cm-88f5-f2c7</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-9gph-22xh-8x98" target="_blank">GHSA-9gph-22xh-8x98</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-9m6f-7xcq-8vf8" target="_blank">GHSA-9m6f-7xcq-8vf8</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-9vvp-fxw6-jcxr" target="_blank">GHSA-9vvp-fxw6-jcxr</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-c265-37vj-cwcc" target="_blank">GHSA-c265-37vj-cwcc</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in Jackson Databind</td>
+<td>2.9.10.5</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-c2q3-4qrh-fm48" target="_blank">GHSA-c2q3-4qrh-fm48</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in Jackson Databind</td>
+<td>2.9.10.5</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-cf6r-3wgc-h863" target="_blank">GHSA-cf6r-3wgc-h863</a></td>
+<td>8.0</td>
+<td>Polymorphic deserialization of malicious object in jackson-databind</td>
+<td>2.6.7.3</td>
+</tr>
+<tr>
+<td><span class="badge medium">MEDIUM</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-cmfg-87vq-g5g4" target="_blank">GHSA-cmfg-87vq-g5g4</a></td>
+<td>5.5</td>
+<td>Deserialization of untrusted data in FasterXML jackson-databind</td>
+<td>2.9.9.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-cvm9-fjm9-3572" target="_blank">GHSA-cvm9-fjm9-3572</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-f3j5-rmmp-3fc5" target="_blank">GHSA-f3j5-rmmp-3fc5</a></td>
+<td>9.5</td>
+<td>Improper Input Validation in jackson-databind</td>
+<td>2.9.10</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-f9xh-2qgp-cq57" target="_blank">GHSA-f9xh-2qgp-cq57</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-fmmc-742q-jg75" target="_blank">GHSA-fmmc-742q-jg75</a></td>
+<td>9.5</td>
+<td>jackson-databind polymorphic typing issue</td>
+<td>2.9.10.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-fqwf-pjwf-7vqv" target="_blank">GHSA-fqwf-pjwf-7vqv</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-gjmw-vf9h-g25v" target="_blank">GHSA-gjmw-vf9h-g25v</a></td>
+<td>9.5</td>
+<td>jackson-databind polymorphic typing issue</td>
+<td>2.9.10.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-gwp4-hfv6-p7hw" target="_blank">GHSA-gwp4-hfv6-p7hw</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in FasterXML jackson-databind</td>
+<td>2.9.9.2</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-gww7-p5w4-wrfv" target="_blank">GHSA-gww7-p5w4-wrfv</a></td>
+<td>9.5</td>
+<td>Deserialization of Untrusted Data in jackson-databind</td>
+<td>2.6.7.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-h3cw-g4mq-c5x2" target="_blank">GHSA-h3cw-g4mq-c5x2</a></td>
+<td>8.0</td>
+<td>Code Injection in jackson-databind</td>
+<td>2.9.10.6</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-h4rc-386g-6m85" target="_blank">GHSA-h4rc-386g-6m85</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-h822-r4r5-v8jg" target="_blank">GHSA-h822-r4r5-v8jg</a></td>
+<td>9.5</td>
+<td>Polymorphic Typing issue in FasterXML jackson-databind</td>
+<td>2.9.10</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-j823-4qch-3rgm" target="_blank">GHSA-j823-4qch-3rgm</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in Jackson Databind</td>
+<td>2.9.10.5</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-jjjh-jjxp-wpff" target="_blank">GHSA-jjjh-jjxp-wpff</a></td>
+<td>8.0</td>
+<td>Uncontrolled Resource Consumption in Jackson-databind</td>
+<td>2.12.7.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-m6x4-97wx-4q27" target="_blank">GHSA-m6x4-97wx-4q27</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-mc6h-4qgp-37qh" target="_blank">GHSA-mc6h-4qgp-37qh</a></td>
+<td>8.0</td>
+<td>Deserialization of untrusted data in Jackson Databind</td>
+<td>2.9.10.5</td>
+</tr>
+<tr>
+<td><span class="badge medium">MEDIUM</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-mph4-vhrx-mv67" target="_blank">GHSA-mph4-vhrx-mv67</a></td>
+<td>5.5</td>
+<td>Deserialization of Untrusted Data in FasterXML jackson-databind</td>
+<td>2.9.9.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-mx7p-6679-8g3q" target="_blank">GHSA-mx7p-6679-8g3q</a></td>
+<td>9.5</td>
+<td>Polymorphic Typing in FasterXML jackson-databind</td>
+<td>2.9.10.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-p43x-xfjf-5jhr" target="_blank">GHSA-p43x-xfjf-5jhr</a></td>
+<td>9.5</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-q93h-jc49-78gg" target="_blank">GHSA-q93h-jc49-78gg</a></td>
+<td>9.5</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-qjw2-hr98-qgfh" target="_blank">GHSA-qjw2-hr98-qgfh</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.6.7.5</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-qmqc-x3r4-6v39" target="_blank">GHSA-qmqc-x3r4-6v39</a></td>
+<td>8.0</td>
+<td>Polymorphic deserialization of malicious object in jackson-databind</td>
+<td>2.9.10</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-r3gr-cxrf-hg25" target="_blank">GHSA-r3gr-cxrf-hg25</a></td>
+<td>8.0</td>
+<td>Serialization gadgets exploit in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-r695-7vr9-jgc2" target="_blank">GHSA-r695-7vr9-jgc2</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-rf6r-2c4q-2vwg" target="_blank">GHSA-rf6r-2c4q-2vwg</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-rgv9-q543-rqg4" target="_blank">GHSA-rgv9-q543-rqg4</a></td>
+<td>8.0</td>
+<td>Uncontrolled Resource Consumption in FasterXML jackson-databind</td>
+<td>2.12.7.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-rpr3-cw39-3pxh" target="_blank">GHSA-rpr3-cw39-3pxh</a></td>
+<td>8.0</td>
+<td>jackson-databind vulnerable to unsafe deserialization</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-v3xw-c963-f5hc" target="_blank">GHSA-v3xw-c963-f5hc</a></td>
+<td>8.0</td>
+<td>jackson-databind mishandles the interaction between serialization gadgets and typing</td>
+<td>2.9.10.4</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-v585-23hc-c647" target="_blank">GHSA-v585-23hc-c647</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-vfqx-33qm-g869" target="_blank">GHSA-vfqx-33qm-g869</a></td>
+<td>8.0</td>
+<td>Unsafe Deserialization in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.9.8</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-wh8g-3j2c-rqj5" target="_blank">GHSA-wh8g-3j2c-rqj5</a></td>
+<td>8.0</td>
+<td>Serialization gadgets exploit in jackson-databind</td>
+<td>2.9.10.8</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">commons-collections:commons-collections</td>
+<td>3.2.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-6hgm-866r-3cjv" target="_blank">GHSA-6hgm-866r-3cjv</a></td>
+<td>8.0</td>
+<td>Insecure Deserialization in Apache Commons Collection</td>
+<td>4.1</td>
+</tr>
+<tr>
+<td><span class="badge high">HIGH</span></td>
+<td class="file-path">commons-collections:commons-collections</td>
+<td>3.2.1</td>
+<td><a href="https://osv.dev/vulnerability/GHSA-fjq5-5j5f-mvxh" target="_blank">GHSA-fjq5-5j5f-mvxh</a></td>
+<td>9.5</td>
+<td>Deserialization of Untrusted Data in Apache commons collections</td>
+<td>3.2.2</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="footer">Generated by CodeScanUtil v1.0.0</div>
+<script>
+function toggleDetail(id) {
+    const row = document.getElementById(id);
+    if (row) row.classList.toggle('visible');
+}
+function filterTable() {
+    const search = document.getElementById('searchBox').value.toLowerCase();
+    const severity = document.getElementById('severityFilter').value;
+    const rows = document.querySelectorAll('.finding-row');
+    rows.forEach((row, i) => {
+        const text = row.textContent.toLowerCase();
+        const sevMatch = !severity || row.dataset.severity === severity;
+        const searchMatch = !search || text.includes(search);
+        const show = sevMatch && searchMatch;
+        row.style.display = show ? '' : 'none';
+        const detail = document.getElementById('detail-' + i);
+        if (detail && !show) detail.classList.remove('visible');
+    });
+}
+let sortDir = {};
+function sortTable(col) {
+    const table = document.getElementById('findingsTable');
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr.finding-row'));
+    sortDir[col] = !sortDir[col];
+    rows.sort((a, b) => {
+        const aText = a.cells[col].textContent.trim();
+        const bText = b.cells[col].textContent.trim();
+        const aNum = parseInt(aText), bNum = parseInt(bText);
+        if (!isNaN(aNum) && !isNaN(bNum)) return sortDir[col] ? aNum - bNum : bNum - aNum;
+        return sortDir[col] ? aText.localeCompare(bText) : bText.localeCompare(aText);
+    });
+    rows.forEach(row => {
+        const detailId = row.getAttribute('onclick').match(/'([^']+)'/)[1];
+        const detail = document.getElementById(detailId);
+        tbody.appendChild(row);
+        if (detail) tbody.appendChild(detail);
+    });
+}
+</script>
+</body>
+</html>

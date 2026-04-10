@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeScanUtil — Security Scan Report</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f6fa; color: #2d3436; line-height: 1.6; }
+.header { background: linear-gradient(135deg, #2c3e50, #3498db); color: white; padding: 24px 32px; }
+.header h1 { font-size: 1.5em; font-weight: 600; }
+.header .meta { font-size: 0.9em; opacity: 0.85; margin-top: 4px; }
+.summary-section { padding: 24px 32px 8px; }
+.summary-section h2 { margin-bottom: 12px; font-size: 1.2em; }
+.summary-grid { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
+.summary-item { background: white; padding: 10px 16px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 0.9em; }
+.file-list-toggle { cursor: pointer; font-size: 0.9em; color: #636e72; margin-top: 8px; }
+.file-list { padding: 8px 16px; background: white; border-radius: 6px; margin-top: 6px; font-size: 0.85em; line-height: 1.8; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.dashboard { display: flex; gap: 16px; padding: 16px 32px; flex-wrap: wrap; }
+.severity-card { background: white; border-radius: 8px; padding: 20px 28px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 120px; border-top: 4px solid #ccc; }
+.severity-card.high { border-top-color: #e74c3c; }
+.severity-card.medium { border-top-color: #f39c12; }
+.severity-card.low { border-top-color: #3498db; }
+.severity-card.info { border-top-color: #95a5a6; }
+.severity-card .count { font-size: 2em; font-weight: 700; }
+.severity-card .label { font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; color: #636e72; }
+.findings-section { padding: 0 32px 32px; }
+.findings-section h2 { margin-bottom: 16px; font-size: 1.2em; }
+.dep-section { padding: 0 32px 32px; }
+.dep-section h2 { margin-bottom: 16px; font-size: 1.2em; }
+.dep-banner { padding: 16px 24px; border-radius: 8px; font-size: 0.95em; margin-bottom: 12px; }
+.dep-banner.not-run { background: #f0f0f0; color: #7f8c8d; border-left: 4px solid #95a5a6; }
+.dep-banner.warning { background: #fef3e2; color: #856404; border-left: 4px solid #f39c12; }
+.dep-banner.clean { background: #eaf7ed; color: #27ae60; border-left: 4px solid #27ae60; }
+.dep-table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.dep-table thead { background: #f8f9fa; }
+.dep-table th { padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; color: #636e72; }
+.dep-table td { padding: 10px 16px; border-top: 1px solid #f0f0f0; font-size: 0.9em; }
+.dep-table a { color: #2980b9; text-decoration: none; }
+.dep-table a:hover { text-decoration: underline; }
+tr.non-permissive { background: #fef3e2; }
+.badge.permissive { background: #eaf7ed; color: #27ae60; }
+.badge.non-permissive { background: #fde8e8; color: #c0392b; }
+.filters { display: flex; gap: 12px; margin-bottom: 16px; }
+.filters input, .filters select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9em; }
+.filters input { flex: 1; max-width: 400px; }
+table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+thead { background: #f8f9fa; }
+th { padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; color: #636e72; cursor: pointer; user-select: none; }
+th:hover { background: #e9ecef; }
+td { padding: 10px 16px; border-top: 1px solid #f0f0f0; font-size: 0.9em; }
+.finding-row { cursor: pointer; transition: background 0.15s; }
+.finding-row:hover { background: #f8f9fa; }
+.detail-row { display: none; }
+.detail-row.visible { display: table-row; }
+.detail-content { padding: 16px; background: #fafbfc; border-radius: 6px; }
+.detail-header { margin-bottom: 12px; }
+.badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75em; font-weight: 600; text-transform: uppercase; }
+.badge.high { background: #fde8e8; color: #c0392b; }
+.badge.medium { background: #fef3e2; color: #e67e22; }
+.badge.low { background: #e8f4fd; color: #2980b9; }
+.badge.info { background: #f0f0f0; color: #7f8c8d; }
+.code-section { margin: 8px 0; }
+.section-label { font-size: 0.85em; font-weight: 600; margin-bottom: 4px; }
+.section-label.bad { color: #c0392b; }
+.section-label.good { color: #27ae60; }
+pre.code { background: #2d3436; color: #dfe6e9; padding: 12px 16px; border-radius: 6px; overflow-x: auto; font-size: 0.85em; line-height: 1.5; }
+.vulnerable pre.code { border-left: 3px solid #e74c3c; }
+.secure pre.code { border-left: 3px solid #27ae60; }
+.remediation { margin-top: 8px; padding: 10px 14px; background: #eaf7ed; border-radius: 6px; font-size: 0.9em; color: #2d6a4f; }
+.no-findings { text-align: center; padding: 40px; color: #27ae60; font-size: 1.1em; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.file-path { font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace; font-size: 0.85em; }
+.footer { text-align: center; padding: 24px; color: #95a5a6; font-size: 0.8em; }
+@media print { .filters { display: none; } .detail-row { display: table-row !important; } body { background: white; } }
+</style>
+</head>
+<body>
+<div class="header">
+<h1>CodeScanUtil — Security Scan Report</h1>
+<div class="meta">Date: 2026-04-10 12:18 | Files: 41 | Lines: 4,843 | Time: 1.5s</div>
+</div>
+<div class="summary-section">
+<h2>Scan Summary</h2>
+<div class="summary-grid">
+<div class="summary-item"><strong>Files Scanned:</strong> 41</div>
+<div class="summary-item"><strong>Total Lines:</strong> 4,843</div>
+<div class="summary-item"><strong>Scan Duration:</strong> 1.5s</div>
+<div class="summary-item"><strong>Rules Applied:</strong> 14</div>
+</div>
+<details>
+<summary class="file-list-toggle">Scanned Files (41)</summary>
+<div class="file-list">
+<code>src/main/java/com/codescanutil/reporting/HtmlReporter.java</code><br>
+<code>src/main/java/com/codescanutil/reporting/Reporter.java</code><br>
+<code>src/main/java/com/codescanutil/util/TaintTracker.java</code><br>
+<code>src/main/java/com/codescanutil/util/ASTHelpers.java</code><br>
+<code>src/main/java/com/codescanutil/CodeScanUtil.java</code><br>
+<code>src/main/java/com/codescanutil/dependencies/PomParser.java</code><br>
+<code>src/main/java/com/codescanutil/dependencies/DependencyScanner.java</code><br>
+<code>src/main/java/com/codescanutil/dependencies/LicenseChecker.java</code><br>
+<code>src/main/java/com/codescanutil/dependencies/OsvClient.java</code><br>
+<code>src/main/java/com/codescanutil/dependencies/NvdClient.java</code><br>
+<code>src/main/java/com/codescanutil/model/MavenDependency.java</code><br>
+<code>src/main/java/com/codescanutil/model/Finding.java</code><br>
+<code>src/main/java/com/codescanutil/model/Severity.java</code><br>
+<code>src/main/java/com/codescanutil/model/DependencyLicense.java</code><br>
+<code>src/main/java/com/codescanutil/model/DependencyScanResult.java</code><br>
+<code>src/main/java/com/codescanutil/model/SecureAlternative.java</code><br>
+<code>src/main/java/com/codescanutil/model/DependencyVulnerability.java</code><br>
+<code>src/main/java/com/codescanutil/model/ScanResult.java</code><br>
+<code>src/main/java/com/codescanutil/rules/commandinjection/CommandInjectionRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/RuleContext.java</code><br>
+<code>src/main/java/com/codescanutil/rules/ssrf/SSRFRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/hardcodedcreds/HardcodedCredentialsRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/loginjection/LogInjectionRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/RuleRegistry.java</code><br>
+<code>src/main/java/com/codescanutil/rules/sqli/SqlInjectionRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/infodisclosure/InformationExposureRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/xss/ReflectedXssRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/openredirect/OpenRedirectRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/exceptions/ExceptionHandlingRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/weakcrypto/WeakCryptographyRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/hardcodedconfig/HardcodedEnvironmentConfigRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/AbstractASTRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/csrf/MissingCsrfProtectionRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/pathtraversal/PathTraversalRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/sqlquality/InefficientDataAccessRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/sqlquality/SqlAntiPatternRule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/Rule.java</code><br>
+<code>src/main/java/com/codescanutil/rules/deserialization/InsecureDeserializationRule.java</code><br>
+<code>src/main/java/com/codescanutil/scanner/FileCollector.java</code><br>
+<code>src/main/java/com/codescanutil/scanner/JavaFileParser.java</code><br>
+<code>src/main/java/com/codescanutil/scanner/ScanEngine.java</code><br>
+</div>
+</details>
+</div>
+<div class="dashboard">
+<div class="severity-card high">
+<div class="count">0</div>
+<div class="label">HIGH</div>
+</div>
+<div class="severity-card medium">
+<div class="count">0</div>
+<div class="label">MEDIUM</div>
+</div>
+<div class="severity-card low">
+<div class="count">0</div>
+<div class="label">LOW</div>
+</div>
+<div class="severity-card info">
+<div class="count">0</div>
+<div class="label">INFO</div>
+</div>
+</div>
+<div class="findings-section">
+<h2>SAST Findings (0)</h2>
+<div class="no-findings">No SAST findings detected. Code looks clean!</div>
+</div>
+<div class="dep-section">
+<h2>SQL Quality (0)</h2>
+<div class="no-findings">No SQL quality issues detected.</div>
+</div>
+<div class="dep-section">
+<h2>Dependency Licenses</h2>
+<div class="dep-banner warning">License information sourced from local Maven cache (~/.m2). Results may be incomplete. Use <code>--online</code> for more accurate license data from Maven Central.</div>
+<table class="dep-table">
+<thead><tr><th>Dependency</th><th>Version</th><th>License</th><th>Status</th><th>Source</th></tr></thead>
+<tbody>
+<tr class="permissive">
+<td class="file-path">com.github.javaparser:javaparser-core</td>
+<td>3.26.2</td>
+<td>GNU Lesser General Public License + Apache License, Version 2.0</td>
+<td><span class="badge permissive">Permissive</span></td>
+<td>local-cache</td>
+</tr>
+<tr class="permissive">
+<td class="file-path">info.picocli:picocli</td>
+<td>4.7.6</td>
+<td>The Apache Software License, version 2.0</td>
+<td><span class="badge permissive">Permissive</span></td>
+<td>local-cache</td>
+</tr>
+<tr class="permissive">
+<td class="file-path">com.fasterxml.jackson.core:jackson-databind</td>
+<td>2.17.0</td>
+<td>The Apache Software License, Version 2.0</td>
+<td><span class="badge permissive">Permissive</span></td>
+<td>local-cache</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="dep-section">
+<h2>Dependency Vulnerabilities</h2>
+<div class="dep-banner not-run">Vulnerability scan was not performed. Use <code>--online</code> to enable online vulnerability checking via OSV.dev.</div>
+</div>
+<div class="footer">Generated by CodeScanUtil v1.0.0</div>
+<script>
+function toggleDetail(id) {
+    const row = document.getElementById(id);
+    if (row) row.classList.toggle('visible');
+}
+function filterTable() {
+    const search = document.getElementById('searchBox').value.toLowerCase();
+    const severity = document.getElementById('severityFilter').value;
+    const rows = document.querySelectorAll('.finding-row');
+    rows.forEach((row, i) => {
+        const text = row.textContent.toLowerCase();
+        const sevMatch = !severity || row.dataset.severity === severity;
+        const searchMatch = !search || text.includes(search);
+        const show = sevMatch && searchMatch;
+        row.style.display = show ? '' : 'none';
+        const detail = document.getElementById('detail-' + i);
+        if (detail && !show) detail.classList.remove('visible');
+    });
+}
+let sortDir = {};
+function sortTable(col) {
+    const table = document.getElementById('findingsTable');
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr.finding-row'));
+    sortDir[col] = !sortDir[col];
+    rows.sort((a, b) => {
+        const aText = a.cells[col].textContent.trim();
+        const bText = b.cells[col].textContent.trim();
+        const aNum = parseInt(aText), bNum = parseInt(bText);
+        if (!isNaN(aNum) && !isNaN(bNum)) return sortDir[col] ? aNum - bNum : bNum - aNum;
+        return sortDir[col] ? aText.localeCompare(bText) : bText.localeCompare(aText);
+    });
+    rows.forEach(row => {
+        const detailId = row.getAttribute('onclick').match(/'([^']+)'/)[1];
+        const detail = document.getElementById(detailId);
+        tbody.appendChild(row);
+        if (detail) tbody.appendChild(detail);
+    });
+}
+</script>
+</body>
+</html>

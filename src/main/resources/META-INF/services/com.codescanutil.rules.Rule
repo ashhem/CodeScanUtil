@@ -12,3 +12,5 @@ com.codescanutil.rules.ssrf.SSRFRule
 com.codescanutil.rules.exceptions.ExceptionHandlingRule
 com.codescanutil.rules.hardcodedconfig.HardcodedEnvironmentConfigRule
 com.codescanutil.rules.infodisclosure.InformationExposureRule
+com.codescanutil.rules.sqlquality.SqlAntiPatternRule
+com.codescanutil.rules.sqlquality.InefficientDataAccessRule
