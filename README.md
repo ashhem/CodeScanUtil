@@ -1,6 +1,6 @@
 # CodeScanUtil
 
-A lightweight Java static analysis CLI tool that scans source code for common security vulnerabilities. Targets **14 SAST security rules + 2 SQL quality rules** covering **9 of 10 OWASP Top 10:2025 categories**, with optional online dependency vulnerability scanning. Uses AST-based pattern matching with intra-method taint tracking. Generates a self-contained HTML report with findings, code context, secure alternatives, dependency licenses, and vulnerability data.
+A lightweight Java static analysis CLI tool that scans source code for security vulnerabilities, SQL performance anti-patterns, and dependency risks. Targets **14 SAST security rules + 2 SQL quality rules** covering **9 of 10 OWASP Top 10:2025 categories**, with built-in dependency license compliance checking and optional online vulnerability scanning. Uses AST-based pattern matching with intra-method taint tracking. Generates a self-contained HTML report with security findings, SQL quality issues, dependency licenses, and vulnerability data — all with code context and actionable fix guidance.
 
 > **Disclaimer**: CodeScanUtil is a lightweight static analysis utility created to address a practical need — catching common Java security vulnerabilities early in the development cycle. It is shared as open-source in the hope that others facing similar challenges may find it useful.
 >
@@ -18,6 +18,11 @@ CodeScanUtil scans Java source files and generates a self-contained HTML report 
 - Vulnerable pattern vs. secure alternative for every finding
 - Industry-standard SAST rule names and CWE IDs
 
+**SQL Quality Analysis:**
+- 2 SQL quality rules detecting performance anti-patterns and inefficient data access
+- SELECT *, UPDATE/DELETE without WHERE, N+1 queries, LIKE with leading wildcards, and more
+- Reported in a dedicated section, separate from security findings
+
 **Dependency Analysis:**
 - License compliance checking for Maven dependencies (offline via local cache, online via Maven Central)
 - Known vulnerability scanning via OSV.dev and NVD (online mode)
@@ -26,6 +31,7 @@ CodeScanUtil scans Java source files and generates a self-contained HTML report 
 **Report:**
 - Scan summary (files scanned, total lines, duration)
 - SAST findings with sortable/filterable table and expandable details
+- SQL quality findings in a separate section
 - Dependency license table with permissive/non-permissive status
 - Dependency vulnerability table with CVE links, CVSS scores, and fix versions
 
@@ -196,10 +202,21 @@ The output is a single self-contained HTML file (no external dependencies, works
 - **Severity dashboard** — color-coded cards for HIGH, MEDIUM, LOW, INFO counts
 - **SAST findings table** — sortable by any column, filterable by severity or text search
 - **Expandable finding details** — code context, vulnerable pattern, secure alternative
+- **SQL quality section** — separate table for SQL anti-patterns and inefficient data access findings
 - **Dependency licenses table** — each dependency with license name, permissive/non-permissive status, data source
 - **Dependency vulnerabilities table** — CVE/GHSA IDs (linked to OSV.dev), CVSS scores, summaries, fix versions (with `--online`)
 - **Status banners** — clear messaging when scans are skipped, incomplete, or clean
 - **Print-friendly** — clean layout when printed or exported to PDF
+
+### Sample Reports
+
+Pre-generated sample reports are included in the `samples/` directory:
+
+| Report | Description |
+|--------|-------------|
+| `sample-report-clean-offline.html` | Clean scan — 0 findings, offline license check, vulnerability scan not performed |
+| `sample-report-clean-online.html` | Clean scan — 0 findings, online license check, 0 vulnerabilities |
+| `sample-report-issues-found.html` | Full findings — security issues, SQL quality issues, 60 dependency vulnerabilities (log4j 2.14.1, jackson-databind 2.9.8) |
 
 ## Adding New Rules
 
@@ -241,7 +258,7 @@ No other code changes are needed. The `ScanEngine` automatically discovers and r
 ### Available Utilities
 
 - **`TaintTracker`** — intra-method taint analysis. Call `getTaintedVariables()` then `isExpressionTainted()` at sink points.
-- **`ASTHelpers`** — shared AST utilities: `isStringConcatenation()`, `isAllLiteralConcat()`, `getEnclosingMethod()`, `hasAnnotation()`, `isScopeNamed()`.
+- **`ASTHelpers`** — shared AST utilities: `isStringConcatenation()`, `isAllLiteralConcat()`, `getEnclosingMethod()`, `hasAnnotation()`, `isScopeNamed()`, `isInsideLoop()`, `isInsideRemediationExample()`, `isInsideConstantDefinition()`.
 
 ## Project Structure
 
@@ -253,6 +270,10 @@ CodeScanUtil/
 ├── THIRD-PARTY-LICENSES                       # BSD/MIT license texts for embedded components
 ├── .codescanutil-sensitive-terms.example.txt   # Sample sensitive terms template
 ├── .gitignore                                 # Git exclusions
+├── samples/                                   # Sample HTML reports for reference
+│   ├── sample-report-clean-offline.html       # Clean scan without --online
+│   ├── sample-report-clean-online.html        # Clean scan with --online
+│   └── sample-report-issues-found.html        # Scan with security, SQL quality, and dependency issues
 ├── src/main/java/com/codescanutil/
 │   ├── CodeScanUtil.java                      # CLI entry point (Picocli)
 │   ├── scanner/
@@ -318,6 +339,18 @@ Single-file AST pattern matching with intra-method taint tracking. Intentionally
 | Disabled security configurations | Missing configurations in separate files |
 | Weak algorithm string literals | Algorithm selection from runtime config |
 | Vulnerable API usage patterns | Business logic vulnerabilities |
+
+### SQL Quality Analysis
+
+| Can Detect | Cannot Detect |
+|-----------|--------------|
+| SELECT * in string literal queries | SELECT * in dynamically built queries |
+| UPDATE/DELETE without WHERE clause | Missing indexes on queried columns |
+| N+1 queries (query/findById in loops) | N+1 from lazy-loading entity traversal |
+| LIKE with leading wildcard (full scan) | Implicit type conversions causing scans |
+| ORDER BY without LIMIT | Suboptimal join order |
+| @OneToMany(fetch=EAGER) on collections | Execution plan analysis (requires DB) |
+| findAll() + stream().filter() in Java | Complex query optimization |
 
 ### Dependency Analysis
 
